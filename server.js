@@ -307,7 +307,7 @@ app.post('/api/login', async (req, res) => {
         if (!isPasswordValid) {
             return res.status(401).json({
                 success: false,
-                message: 'Invalid email or password'
+                message: 'Неверный пароль'
             });
         }
 
@@ -401,7 +401,7 @@ app.post('/api/orders', authenticateToken, uploadPhotos.array('photos', 10), asy
         if (!client || client.role !== 'client') {
             return res.status(400).json({
                 success: false,
-                message: 'Invalid client ID'
+                message: 'Неверный ID клиента'
             });
         }
 

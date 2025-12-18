@@ -198,7 +198,8 @@ authForm.addEventListener('submit', async function(e) {
                 if (result.message.includes('email') || result.message.includes('doesn\'t exist') || result.message.includes('зарегистрированы')) {
                     emailError.textContent = result.message;
                     emailError.classList.add('show');
-                } else if (result.message.includes('password')) {
+                } else if (result.message.includes('password') || result.message.includes('пароль')) {
+                    passwordError.textContent = result.message;
                     passwordError.classList.add('show');
                 } else {
                     alert(result.message);

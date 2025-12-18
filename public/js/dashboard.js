@@ -160,6 +160,12 @@ document.addEventListener('DOMContentLoaded', function() {
         // Create new message
         const message = document.createElement('div');
         message.className = `message ${type}`;
+
+        // Add special class for password error message
+        if (text.includes('Текущий пароль неверен')) {
+            message.classList.add('password-error');
+        }
+
         message.textContent = text;
         message.classList.add('show');
 

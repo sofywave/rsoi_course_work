@@ -1239,6 +1239,13 @@ main.users-top {
     border: 1px solid #f5c6cb;
 }
 
+.message.password-error {
+    background-color: #ffe6e6;
+    color: #cc0000;
+    border: 1px solid #ff6666;
+    font-weight: bold;
+}
+
 .message.show {
     opacity: 1;
     transform: translateY(0);
