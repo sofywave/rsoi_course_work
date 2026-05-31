@@ -57,7 +57,7 @@ registerToggle.addEventListener('click', () => toggleForm('register'));
 passwordToggle.addEventListener('click', function() {
     const type = passwordInput.type === 'password' ? 'text' : 'password';
     passwordInput.type = type;
-    this.textContent = type === 'password' ? '👁️' : '🙈';
+    this.textContent = type === 'password' ? 'Показать' : 'Скрыть';
 });
 
 // Clear all error messages

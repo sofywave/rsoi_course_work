@@ -6,7 +6,8 @@
     <title>Панель управления - ООО «Панна сувенир»</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/cdp-theme.css">
     <link rel="stylesheet" href="css/manager-dashboard.css">
 </head>
 <body>
@@ -28,9 +29,9 @@
     <!-- Navigation -->
     <nav>
         <div class="nav-buttons">
-            <button class="nav-btn active" data-section="orders">📋 Управление заказами</button>
-            <button class="nav-btn" data-section="users">👤 Управление пользователями</button>
-            <button class="nav-btn" data-section="reports">📊 Формирование отчета</button>
+            <button class="nav-btn active" data-section="orders">Управление заказами</button>
+            <button class="nav-btn" data-section="users">Управление пользователями</button>
+            <button class="nav-btn" data-section="reports">Формирование отчетов</button>
         </div>
     </nav>
 
@@ -57,7 +58,7 @@
                 <div class="search">
                     <input type="text" id="searchInput" placeholder="Поиск по номеру заказа или клиенту...">
                 </div>
-                <button id="refreshOrders" class="refresh-btn">🔄 Обновить</button>
+                <button id="refreshOrders" class="refresh-btn">Обновить</button>
             </div>
 
             <!-- Orders Table -->
@@ -108,7 +109,7 @@
                 <div class="search">
                     <input type="text" id="userSearchInput" placeholder="Поиск по имени или email...">
                 </div>
-                <button id="refreshUsers" class="refresh-btn">🔄 Обновить</button>
+                <button id="refreshUsers" class="refresh-btn">Обновить</button>
             </div>
 
             <!-- Users Table -->
@@ -147,22 +148,22 @@
                 <h3>Выберите тип отчета</h3>
                 <div class="report-types-grid">
                     <div class="report-type-card" id="workloadReportBtn">
-                        <div class="report-icon">👥</div>
+                        <div class="report-kicker">Нагрузка</div>
                         <h4>Отчет по нагрузке мастеров</h4>
                         <p>Показывает распределение заказов по мастерам и статусам</p>
                     </div>
                     <div class="report-type-card" id="financialReportBtn">
-                        <div class="report-icon">💰</div>
+                        <div class="report-kicker">Финансы</div>
                         <h4>Финансовый отчет</h4>
                         <p>Анализ доходов и расходов компании</p>
                     </div>
                     <div class="report-type-card" id="productionReportBtn">
-                        <div class="report-icon">📋</div>
+                        <div class="report-kicker">План</div>
                         <h4>План производства</h4>
                         <p>Планирование и анализ производственных процессов</p>
                     </div>
                     <div class="report-type-card" id="clientsReportBtn">
-                        <div class="report-icon">👤</div>
+                        <div class="report-kicker">Клиенты</div>
                         <h4>Отчет по клиентам</h4>
                         <p>Сводка по клиентам: заказы, выручка, активность</p>
                     </div>
@@ -173,7 +174,7 @@
             <div class="workload-report-section" id="workloadReportSection" style="display: none;">
                 <div class="report-header">
                     <h3>Отчет по нагрузке мастеров</h3>
-                    <button class="back-btn" id="backToReportsBtn">&larr; Назад к выбору отчетов</button>
+                    <button class="back-btn" id="backToReportsBtn">Назад к выбору отчетов</button>
                 </div>
 
                 <div class="report-filters">
@@ -220,7 +221,7 @@
             <div class="production-plan-section" id="productionPlanSection" style="display: none;">
                 <div class="report-header">
                     <h3>План производства</h3>
-                    <button class="back-btn" id="backToReportsBtn2">&larr; Назад к выбору отчетов</button>
+                    <button class="back-btn" id="backToReportsBtn2">Назад к выбору отчетов</button>
                 </div>
 
                 <div class="report-filters">
@@ -265,7 +266,7 @@
             <div class="financial-report-section" id="financialReportSection" style="display: none;">
                 <div class="report-header">
                     <h3>Финансовый отчет</h3>
-                    <button class="back-btn" id="backToReportsBtn3">&larr; Назад к выбору отчетов</button>
+                    <button class="back-btn" id="backToReportsBtn3">Назад к выбору отчетов</button>
                 </div>
 
                 <div class="report-filters">
@@ -314,7 +315,7 @@
             <div class="financial-report-section" id="clientsReportSection" style="display: none;">
                 <div class="report-header">
                     <h3>Отчет по клиентам</h3>
-                    <button class="back-btn" id="backToReportsBtnClients">&larr; Назад к выбору отчетов</button>
+                    <button class="back-btn" id="backToReportsBtnClients">Назад к выбору отчетов</button>
                 </div>
                 <div class="report-filters">
                     <button class="generate-btn" id="generateClientsReportBtn">Обновить данные</button>

@@ -6,7 +6,8 @@
     <title>ООО «Панна сувенир» - Client Dashboard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/cdp-theme.css">
     <link rel="stylesheet" href="css/client-dashboard.css">
 </head>
 <body>
@@ -65,8 +66,9 @@
                 <div class="form-group">
                     <label class="form-label">Эскизы дизайна</label>
                     <div class="file-upload-area" id="fileUploadArea">
-                        <div class="upload-icon">📎</div>
+                        <div class="upload-label">Файлы</div>
                         <div class="upload-text">Перетащите файлы сюда или нажмите для выбора</div>
+                        <div class="upload-hint">PNG, JPG и другие изображения</div>
                         <input type="file" id="photoInput" name="photos" accept="image/*" multiple style="display: none;">
                     </div>
                 </div>
@@ -111,7 +113,7 @@
 
     <!-- Floating Contact Button -->
     <button class="contact-manager-btn" id="contactManagerBtn" title="Связаться с менеджером">
-        ✉️
+        Связь
     </button>
 
     <!-- Contact Manager Modal -->
@@ -121,7 +123,7 @@
                 <h3 class="contact-modal-title">Связаться с менеджером</h3>
                 <button class="contact-modal-close" id="closeContactModal">&times;</button>
             </div>
-            <div class="contact-modal-body">
+            <form class="contact-modal-body" id="contactForm">
                 <div class="contact-form-group">
                     <label for="contactSubject" class="contact-form-label">Тема</label>
                     <input type="text" id="contactSubject" class="contact-form-input" placeholder="Кратко опишите тему обращения">
@@ -136,7 +138,7 @@
                     <button type="button" class="contact-btn-secondary" id="cancelContact">Отмена</button>
                     <a href="#" class="contact-btn-primary" id="sendEmailLink">Написать менеджеру</a>
                 </div>
-            </div>
+            </form>
         </div>
     </div>
 

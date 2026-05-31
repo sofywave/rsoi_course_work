@@ -222,7 +222,7 @@ function copyOrderNumber() {
         // Show temporary feedback
         const copyBtn = document.getElementById('copyOrderNumber');
         const originalText = copyBtn.textContent;
-        copyBtn.textContent = '✓ Скопировано';
+        copyBtn.textContent = 'Скопировано';
         copyBtn.style.backgroundColor = '#27ae60';
 
         setTimeout(() => {
@@ -333,7 +333,7 @@ function createOrderRow(order) {
         <td class="order-price">${priceText}</td>
         <td class="${deadlineClass}">${deadlineText}</td>
         <td class="actions">
-            <button class="action-btn edit" onclick="editOrderStatus('${order.id}', '${order.status}')">✏️</button>
+            <button class="action-btn edit" onclick="editOrderStatus('${order.id}', '${order.status}')">Статус</button>
         </td>
     `;
 

@@ -385,7 +385,7 @@ function populateAttachments(order) {
             item.innerHTML = `
                 <div class="attachment-info" style="height: 120px; display: flex; align-items: center; justify-content: center; background-color: #f8f9fa;">
                     <div style="text-align: center;">
-                        <div style="font-size: 2rem; margin-bottom: 0.5rem;">📄</div>
+                        <div class="attachment-file-badge">Файл</div>
                         <div class="attachment-filename">${attachment.originalName || attachment.filename}</div>
                     </div>
                 </div>
@@ -578,8 +578,8 @@ function createUserRow(user) {
         <td>${user.phone || 'Не указан'}</td>
         <td>${registrationDate}</td>
         <td class="actions">
-            ${user.role === 'client' ? `<button type="button" class="action-btn view" onclick="openClientProfile('${user.id}')" title="Профиль клиента">👤</button>` : ''}
-            <button class="action-btn edit" onclick="editUserRole('${user.id}', '${user.role}')">✏️</button>
+            ${user.role === 'client' ? `<button type="button" class="action-btn view" onclick="openClientProfile('${user.id}')" title="Профиль клиента">Профиль</button>` : ''}
+            <button class="action-btn edit" onclick="editUserRole('${user.id}', '${user.role}')">Изменить</button>
         </td>
     `;
 
@@ -789,7 +789,7 @@ function createOrderRow(order) {
         <td class="${deadlineClass}">${deadlineText}</td>
         <td>${order.assignedTo ? order.assignedTo.fullName : 'Не назначен'}</td>
         <td class="actions">
-            <button class="action-btn view" onclick="viewOrder('${order.id}')">👁</button>
+            <button class="action-btn view" onclick="viewOrder('${order.id}')">Открыть</button>
         </td>
     `;
 

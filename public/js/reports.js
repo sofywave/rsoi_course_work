@@ -396,6 +396,11 @@ function printFinancialReport() {
 function showReportSelection() {
     document.getElementById('reportSelection').style.display = 'block';
     document.getElementById('workloadReportSection').style.display = 'none';
+    document.getElementById('productionPlanSection').style.display = 'none';
+    document.getElementById('financialReportSection').style.display = 'none';
+    document.getElementById('workloadResults').style.display = 'none';
+    document.getElementById('productionPlanResults').style.display = 'none';
+    document.getElementById('financialReportResults').style.display = 'none';
 }
 
 function showWorkloadReport() {
@@ -435,11 +440,11 @@ function showProductionReport() {
     const user = JSON.parse(localStorage.getItem('user'));
     const backBtn = document.getElementById('backToReportsBtn2');
     if (user && user.role === 'master') {
-        backBtn.textContent = '← Назад на главную';
+        backBtn.textContent = 'Назад на главную';
         backBtn.onclick = () => window.location.href = '/master-dashboard';
         backBtn.style.display = 'inline-block';
     } else {
-        backBtn.textContent = '← Назад к выбору отчетов';
+        backBtn.textContent = 'Назад к выбору отчетов';
         backBtn.onclick = showReportSelection;
         backBtn.style.display = 'inline-block';
     }

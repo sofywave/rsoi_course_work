@@ -1,21 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ООО «Панна сувенир» - Management System</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/cdp-theme.css">
     <link rel="stylesheet" href="css/login.css">
 </head>
 <body>
     <div class="container">
         <!-- Branding Section -->
         <div class="branding-section">
-            <img src="images/лого без фона.png" alt="ООО «Панна сувенир»" class="company-logo">
-            <h1 class="company-name">ООО «Панна сувенир»</h1>
-            <p class="company-subtitle">Индивидуальные сувениры и изделия</p>
+            <div class="branding-panel">
+                <img src="images/лого без фона.png" alt="ООО «Панна сувенир»" class="company-logo">
+                <h1 class="company-name">ООО «Панна сувенир»</h1>
+                <p class="company-subtitle">Индивидуальные сувениры и изделия</p>
+                <div class="brand-note">
+                    <div class="report-kicker">CDP</div>
+                    <p>Единая система для работы с заказами, клиентами и отчетностью.</p>
+                </div>
+            </div>
         </div>
 
         <!-- Form Section -->
@@ -41,7 +48,7 @@
                     <div class="form-group">
                         <label for="password" class="form-label">Пароль</label>
                         <input type="password" id="password" name="password" class="form-input" placeholder="Введите ваш пароль" required>
-                        <button type="button" class="password-toggle" id="passwordToggle">👁️</button>
+                        <button type="button" class="password-toggle" id="passwordToggle">Показать</button>
                         <div class="error-message" id="passwordError">Поле Пароль не может быть пустым</div>
                     </div>
 
