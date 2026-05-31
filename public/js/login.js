@@ -170,7 +170,7 @@ authForm.addEventListener('submit', async function(e) {
                     localStorage.setItem('token', result.token);
 
                     // Redirect based on user role
-                    if (result.user.role === 'admin' || result.user.role === 'manager') {
+                    if (result.user.role === 'admin') {
                         window.location.href = '/manager-dashboard';
                     } else if (result.user.role === 'master') {
                         window.location.href = '/master-dashboard';
@@ -183,7 +183,7 @@ authForm.addEventListener('submit', async function(e) {
                     localStorage.setItem('token', result.token);
 
                     // Redirect based on user role
-                    if (result.user.role === 'admin' || result.user.role === 'manager') {
+                    if (result.user.role === 'admin') {
                         window.location.href = '/manager-dashboard';
                     } else if (result.user.role === 'master') {
                         window.location.href = '/master-dashboard';

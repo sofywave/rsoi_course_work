@@ -93,6 +93,44 @@ const authorizeRoles = (...roles) => {
     };
 };
 
+// Client aggregates from orders (same rules as GET /api/manager/clients/:id profile)
+function computeClientOrderMetrics(orders, userCreatedAt) {
+    const nonCancelled = orders.filter(o => o.status !== 'cancelled');
+    const totalOrders = nonCancelled.length;
+
+    let lastOrderDate = null;
+    if (nonCancelled.length > 0) {
+        const maxTime = Math.max(...nonCancelled.map(o => new Date(o.createdAt).getTime()));
+        lastOrderDate = new Date(maxTime);
+    }
+
+    const revenueOrders = orders.filter(o =>
+        (o.status === 'completed' || o.status === 'delivered') &&
+        o.price != null &&
+        Number(o.price) > 0
+    );
+    const totalRevenue = revenueOrders.reduce((sum, o) => sum + Number(o.price), 0);
+    const revenueOrderCount = revenueOrders.length;
+    const averageOrderValue = revenueOrderCount > 0 ? totalRevenue / revenueOrderCount : null;
+
+    const clientStage = totalOrders <= 1 ? 'new' : 'repeat';
+
+    const activityAnchor = lastOrderDate || userCreatedAt;
+    const daysSinceAnchor = (Date.now() - new Date(activityAnchor).getTime()) / (1000 * 60 * 60 * 24);
+    const activityStatus = daysSinceAnchor <= 180 ? 'active' : 'inactive';
+
+    return {
+        totalOrders,
+        totalRevenue: Math.round(totalRevenue * 100) / 100,
+        averageOrderValue: averageOrderValue != null
+            ? Math.round(averageOrderValue * 100) / 100
+            : null,
+        lastOrderDate: lastOrderDate ? lastOrderDate.toISOString() : null,
+        clientStage,
+        activityStatus
+    };
+}
+
 // MongoDB connection
 const connectDB = async () => {
     try {
@@ -178,7 +216,7 @@ app.get('/dashboard', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
 
-// Route for manager/admin dashboard
+// Route for admin dashboard (static path /manager-dashboard)
 app.get('/manager-dashboard', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'manager-dashboard.html'));
 });
@@ -372,12 +410,13 @@ app.get('/api/product-types', (req, res) => {
 // POST /api/orders - Create new order with optional photo uploads
 app.post('/api/orders', authenticateToken, uploadPhotos.array('photos', 10), async (req, res) => {
     try {
-        const { clientId, description, price, deadline, productType } = req.body;
+        const { clientId, description, price, deadline, productType, source: sourceRaw } = req.body;
 
         console.log('Order creation request:', {
             clientId,
             description,
             productType,
+            source: sourceRaw,
             filesCount: req.files ? req.files.length : 0,
             files: req.files ? req.files.map(f => ({ originalName: f.originalname, size: f.size })) : []
         });
@@ -402,6 +441,28 @@ app.post('/api/orders', authenticateToken, uploadPhotos.array('photos', 10), asy
             return res.status(400).json({
                 success: false,
                 message: 'Неверный ID клиента'
+            });
+        }
+
+        const allowedSources = Order.getOrderSourceValues();
+        const allowedSourcesText = allowedSources.join(', ');
+        if (sourceRaw !== undefined && sourceRaw !== null && typeof sourceRaw !== 'string') {
+            return res.status(400).json({
+                success: false,
+                message: `Поле source должно быть строкой. Допустимые значения: ${allowedSourcesText}`
+            });
+        }
+        const sourceTrimmed = typeof sourceRaw === 'string' ? sourceRaw.trim() : '';
+        if (!sourceTrimmed) {
+            return res.status(400).json({
+                success: false,
+                message: `Укажите источник обращения (source). Допустимые значения: ${allowedSourcesText}`
+            });
+        }
+        if (!Order.isValidOrderSource(sourceTrimmed)) {
+            return res.status(400).json({
+                success: false,
+                message: `Недопустимое значение source. Допустимые значения: ${allowedSourcesText}`
             });
         }
 
@@ -430,6 +491,7 @@ app.post('/api/orders', authenticateToken, uploadPhotos.array('photos', 10), asy
         const order = new Order({
             orderNumber,
             client: clientId,
+            source: sourceTrimmed,
             description,
             price: price ? parseFloat(price) : undefined,
             deadline: deadline ? new Date(deadline) : undefined,
@@ -459,6 +521,7 @@ app.post('/api/orders', authenticateToken, uploadPhotos.array('photos', 10), asy
                 id: order._id,
                 orderNumber: order.orderNumber,
                 client: order.client,
+                source: order.source,
                 description: order.description,
                 price: order.price,
                 deadline: order.deadline,
@@ -534,6 +597,7 @@ app.get('/api/orders', authenticateToken, async (req, res) => {
                 client: order.client,
                 assignedTo: order.assignedTo,
                 status: order.status,
+                source: order.source,
                 description: order.description,
                 price: order.price,
                 deadline: order.deadline,
@@ -592,6 +656,7 @@ app.get('/api/orders/:id', authenticateToken, async (req, res) => {
                 client: order.client,
                 assignedTo: order.assignedTo,
                 status: order.status,
+                source: order.source,
                 description: order.description,
                 price: order.price,
                 productType: order.productType,
@@ -618,7 +683,7 @@ app.get('/api/orders/:id', authenticateToken, async (req, res) => {
 // PUT /api/orders/:id - Update order
 app.put('/api/orders/:id', authenticateToken, async (req, res) => {
     try {
-        const { assignedTo, status, description, price, deadline } = req.body;
+        const { assignedTo, status, description, price, deadline, source: sourceBody } = req.body;
         console.log('Order update request:', { orderId: req.params.id, status, userId: req.user.id, userRole: req.user.role });
 
         const order = await Order.findById(req.params.id);
@@ -655,6 +720,33 @@ app.put('/api/orders/:id', authenticateToken, async (req, res) => {
         if (price !== undefined) order.price = parseFloat(price);
         if (deadline !== undefined) order.deadline = deadline ? new Date(deadline) : undefined;
 
+        if (Object.prototype.hasOwnProperty.call(req.body, 'source')) {
+            const allowedSourcesText = Order.getOrderSourceValues().join(', ');
+            if (sourceBody === null) {
+                order.source = null;
+            } else if (typeof sourceBody === 'string') {
+                const t = sourceBody.trim();
+                if (!t) {
+                    return res.status(400).json({
+                        success: false,
+                        message: `Пустое значение source недопустимо. Укажите одно из: ${allowedSourcesText} или null`
+                    });
+                }
+                if (!Order.isValidOrderSource(t)) {
+                    return res.status(400).json({
+                        success: false,
+                        message: `Недопустимое значение source. Допустимые значения: ${allowedSourcesText}`
+                    });
+                }
+                order.source = t;
+            } else {
+                return res.status(400).json({
+                    success: false,
+                    message: `Поле source должно быть строкой или null. Допустимые значения: ${allowedSourcesText}`
+                });
+            }
+        }
+
         await order.save();
         console.log('Order saved successfully:', { orderId: order._id, newStatus: order.status });
 
@@ -670,6 +762,7 @@ app.put('/api/orders/:id', authenticateToken, async (req, res) => {
                 client: order.client,
                 assignedTo: order.assignedTo,
                 status: order.status,
+                source: order.source,
                 description: order.description,
                 price: order.price,
                 deadline: order.deadline,
@@ -802,8 +895,8 @@ app.delete('/api/orders/:id/photos/:filename', authenticateToken, async (req, re
 
 // Manager API Routes
 
-// GET /api/manager/orders - Get all orders for manager dashboard (admin/manager only)
-app.get('/api/manager/orders', authenticateToken, authorizeRoles('admin', 'manager'), async (req, res) => {
+// GET /api/manager/orders - Get all orders for admin dashboard (admin only)
+app.get('/api/manager/orders', authenticateToken, authorizeRoles('admin'), async (req, res) => {
     try {
 
         const { page = 1, limit = 50, status, clientId, assignedTo } = req.query;
@@ -833,6 +926,7 @@ app.get('/api/manager/orders', authenticateToken, authorizeRoles('admin', 'manag
                 client: order.client,
                 assignedTo: order.assignedTo,
                 status: order.status,
+                source: order.source,
                 description: order.description,
                 price: order.price,
                 deadline: order.deadline,
@@ -862,8 +956,57 @@ app.get('/api/manager/orders', authenticateToken, authorizeRoles('admin', 'manag
 
 // Reports API Routes
 
+// GET /api/reports/clients - Clients summary report (admin only)
+app.get('/api/reports/clients', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+    try {
+        const clients = await User.find({ role: 'client' })
+            .select('_id email fullName phone clientType createdAt')
+            .sort({ createdAt: -1 })
+            .lean();
+
+        if (clients.length === 0) {
+            return res.json({ success: true, data: [] });
+        }
+
+        const clientIds = clients.map(c => c._id);
+        const allOrders = await Order.find({ client: { $in: clientIds } })
+            .select('client status price createdAt')
+            .lean();
+
+        const ordersByClient = new Map();
+        for (const o of allOrders) {
+            const key = String(o.client);
+            if (!ordersByClient.has(key)) {
+                ordersByClient.set(key, []);
+            }
+            ordersByClient.get(key).push(o);
+        }
+
+        const data = clients.map(user => {
+            const orders = ordersByClient.get(String(user._id)) || [];
+            const metrics = computeClientOrderMetrics(orders, user.createdAt);
+            return {
+                id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+                phone: user.phone,
+                clientType: user.clientType,
+                ...metrics
+            };
+        });
+
+        res.json({ success: true, data });
+    } catch (error) {
+        console.error('Clients report error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Ошибка при формировании отчёта по клиентам'
+        });
+    }
+});
+
 // GET /api/reports/workload - Get workload report for masters
-app.get('/api/reports/workload', authenticateToken, authorizeRoles('admin', 'manager'), async (req, res) => {
+app.get('/api/reports/workload', authenticateToken, authorizeRoles('admin'), async (req, res) => {
     try {
         const { startDate, endDate } = req.query;
 
@@ -933,7 +1076,7 @@ app.get('/api/reports/workload', authenticateToken, authorizeRoles('admin', 'man
 });
 
 // GET /api/reports/workload/export - Export workload report as Excel
-app.get('/api/reports/workload/export', authenticateToken, authorizeRoles('admin', 'manager'), async (req, res) => {
+app.get('/api/reports/workload/export', authenticateToken, authorizeRoles('admin'), async (req, res) => {
     try {
         const { startDate, endDate } = req.query;
 
@@ -1016,7 +1159,7 @@ app.get('/api/reports/workload/export', authenticateToken, authorizeRoles('admin
 });
 
 // GET /api/reports/production-plan - Get production plan report
-app.get('/api/reports/production-plan', authenticateToken, authorizeRoles('admin', 'manager', 'master'), async (req, res) => {
+app.get('/api/reports/production-plan', authenticateToken, authorizeRoles('admin', 'master'), async (req, res) => {
     try {
         const { startDate, endDate } = req.query;
 
@@ -1060,7 +1203,7 @@ app.get('/api/reports/production-plan', authenticateToken, authorizeRoles('admin
                 orderNumber: order.orderNumber,
                 clientName: order.client?.fullName || 'Не указан',
                 masterName: order.assignedTo?.fullName || 'Не назначен',
-                deadline: order.formattedDeadline,
+                deadline: order.deadline ? new Date(order.deadline).toLocaleDateString('ru-RU') : 'Не указан',
                 description: order.description || 'Нет описания'
             });
         });
@@ -1088,7 +1231,7 @@ app.get('/api/reports/production-plan', authenticateToken, authorizeRoles('admin
 });
 
 // GET /api/reports/production-plan/export - Export production plan as Excel
-app.get('/api/reports/production-plan/export', authenticateToken, authorizeRoles('admin', 'manager', 'master'), async (req, res) => {
+app.get('/api/reports/production-plan/export', authenticateToken, authorizeRoles('admin', 'master'), async (req, res) => {
     try {
         const { startDate, endDate } = req.query;
 
@@ -1178,7 +1321,7 @@ app.get('/api/reports/production-plan/export', authenticateToken, authorizeRoles
 });
 
 // GET /api/reports/financial - Get financial report
-app.get('/api/reports/financial', authenticateToken, authorizeRoles('admin', 'manager'), async (req, res) => {
+app.get('/api/reports/financial', authenticateToken, authorizeRoles('admin'), async (req, res) => {
     try {
         const { startDate, endDate } = req.query;
 
@@ -1244,7 +1387,7 @@ app.get('/api/reports/financial', authenticateToken, authorizeRoles('admin', 'ma
 });
 
 // GET /api/reports/financial/export - Export financial report as Excel
-app.get('/api/reports/financial/export', authenticateToken, authorizeRoles('admin', 'manager'), async (req, res) => {
+app.get('/api/reports/financial/export', authenticateToken, authorizeRoles('admin'), async (req, res) => {
     try {
         const { startDate, endDate } = req.query;
 
@@ -1416,8 +1559,8 @@ app.get('/api/users/masters', async (req, res) => {
     }
 });
 
-// GET /api/manager/users - Get all users for manager dashboard (admin/manager only)
-app.get('/api/manager/users', authenticateToken, authorizeRoles('admin', 'manager'), async (req, res) => {
+// GET /api/manager/users - Get all users for admin dashboard (admin only)
+app.get('/api/manager/users', authenticateToken, authorizeRoles('admin'), async (req, res) => {
     try {
 
         const { page = 1, limit = 50, role, search } = req.query;
@@ -1435,7 +1578,7 @@ app.get('/api/manager/users', authenticateToken, authorizeRoles('admin', 'manage
         }
 
         const users = await User.find(query)
-            .select('_id email fullName role phone createdAt')
+            .select('_id email fullName role phone clientType createdAt')
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(parseInt(limit));
@@ -1450,6 +1593,7 @@ app.get('/api/manager/users', authenticateToken, authorizeRoles('admin', 'manage
                 fullName: user.fullName,
                 role: user.role,
                 phone: user.phone,
+                clientType: user.clientType,
                 createdAt: user.createdAt
             })),
             total,
@@ -1463,8 +1607,124 @@ app.get('/api/manager/users', authenticateToken, authorizeRoles('admin', 'manage
     }
 });
 
-// PATCH /api/users/:id/role - Update user role (admin/manager only)
-app.patch('/api/users/:id/role', authenticateToken, authorizeRoles('admin', 'manager'), async (req, res) => {
+// GET /api/manager/clients/:id - Client profile for admin (aggregates + order history)
+app.get('/api/manager/clients/:id', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+    try {
+        const clientId = req.params.id;
+        const user = await User.findById(clientId)
+            .select('_id email fullName phone role clientType createdAt')
+            .lean();
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'Пользователь не найден'
+            });
+        }
+
+        if (user.role !== 'client') {
+            return res.status(400).json({
+                success: false,
+                message: 'Профиль доступен только для пользователей с ролью «клиент»'
+            });
+        }
+
+        const orders = await Order.find({ client: clientId })
+            .select('orderNumber status price createdAt source description productType deadline')
+            .sort({ createdAt: -1 })
+            .lean();
+
+        const metrics = computeClientOrderMetrics(orders, user.createdAt);
+
+        res.json({
+            success: true,
+            profile: {
+                id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+                phone: user.phone,
+                createdAt: user.createdAt,
+                role: user.role,
+                clientType: user.clientType,
+                ...metrics,
+                orders: orders.map(o => ({
+                    id: o._id,
+                    orderNumber: o.orderNumber,
+                    status: o.status,
+                    price: o.price,
+                    createdAt: o.createdAt,
+                    source: o.source,
+                    description: o.description,
+                    productType: o.productType,
+                    deadline: o.deadline
+                }))
+            }
+        });
+    } catch (error) {
+        console.error('Client profile error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Ошибка при загрузке профиля клиента'
+        });
+    }
+});
+
+// PATCH /api/manager/users/:id/client-type - Set client type for a client user (admin only)
+app.patch('/api/manager/users/:id/client-type', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+    try {
+        const userId = req.params.id;
+        const { clientType } = req.body;
+
+        const validTypes = ['private', 'corporate'];
+        if (!validTypes.includes(clientType)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Укажите clientType: private или corporate'
+            });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'Пользователь не найден'
+            });
+        }
+
+        if (user.role !== 'client') {
+            return res.status(400).json({
+                success: false,
+                message: 'Тип клиента можно задавать только для пользователей с ролью «клиент»'
+            });
+        }
+
+        user.clientType = clientType;
+        await user.save();
+
+        res.json({
+            success: true,
+            message: 'Тип клиента обновлён',
+            user: {
+                id: user._id,
+                email: user.email,
+                fullName: user.fullName,
+                role: user.role,
+                phone: user.phone,
+                clientType: user.clientType,
+                createdAt: user.createdAt
+            }
+        });
+    } catch (error) {
+        console.error('Client type update error:', error);
+        res.status(500).json({
+            success: false,
+            message: error.message || 'Ошибка при обновлении типа клиента'
+        });
+    }
+});
+
+// PATCH /api/users/:id/role - Update user role (admin only)
+app.patch('/api/users/:id/role', authenticateToken, authorizeRoles('admin'), async (req, res) => {
     console.log('Role update request received:', req.body);
     try {
 
@@ -1490,7 +1750,7 @@ app.patch('/api/users/:id/role', authenticateToken, authorizeRoles('admin', 'man
         }
 
         // Prevent changing admin role unless the current user is admin
-        if (user.role === 'admin' && userRole !== 'admin') {
+        if (user.role === 'admin' && req.user.role !== 'admin') {
             return res.status(403).json({
                 success: false,
                 message: 'Только администратор может изменять роли других администраторов'
@@ -1672,7 +1932,9 @@ app.listen(PORT, () => {
     console.log('  GET  /api/users/debug (debug users)');
     console.log('  GET  /api/debug/orders (debug orders)');
     console.log('  GET  /api/users/masters (get all masters)');
-    console.log('  GET  /api/manager/users (get all users for manager)');
+    console.log('  GET  /api/manager/users (get all users for admin dashboard)');
+    console.log('  GET  /api/manager/clients/:id (client profile for admin)');
+    console.log('  PATCH /api/manager/users/:id/client-type (set client type, admin)');
     console.log('  GET  /reports (reports page)');
     console.log('  PATCH /api/users/:id/role (update user role)');
     console.log('  PUT   /api/users/profile (update user profile)');
@@ -1682,5 +1944,6 @@ app.listen(PORT, () => {
     console.log('  PUT  /api/orders/:id (update order)');
     console.log('  POST /api/orders/:id/photos (add photos to order)');
     console.log('  DELETE /api/orders/:id/photos/:filename (remove photo)');
-    console.log('  GET  /api/manager/orders (get all orders for manager)');
+    console.log('  GET  /api/manager/orders (get all orders for admin dashboard)');
+    console.log('  GET  /api/reports/clients (clients summary report, admin)');
 });

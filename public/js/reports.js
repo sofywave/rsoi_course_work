@@ -464,12 +464,12 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
     }
 
-    // Verify user role (admins, managers, and masters can access reports)
+    // Verify user role (admins and masters can access reports)
     if (user.role === 'master') {
         // Masters can only access production plan
         showProductionReport();
-    } else if (user.role === 'admin' || user.role === 'manager') {
-        // Show report selection for admins and managers
+    } else if (user.role === 'admin') {
+        // Show report selection for admins
         showReportSelection();
     } else {
         // Other roles cannot access reports

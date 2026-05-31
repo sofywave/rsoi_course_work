@@ -80,6 +80,122 @@ async function showOrderDetails(orderId) {
     }
 }
 
+function formatOrderSource(source) {
+    if (source != null && String(source).trim() !== '') {
+        return String(source).trim();
+    }
+    return 'Не указано';
+}
+
+function formatClientTypeDisplay(clientType) {
+    if (clientType === 'private') return 'Частный (private)';
+    if (clientType === 'corporate') return 'Корпоративный (corporate)';
+    return 'Не указан';
+}
+
+function formatClientStageDisplay(stage) {
+    if (stage === 'repeat') return 'Повторный (repeat)';
+    return 'Новый (new)';
+}
+
+function formatActivityDisplay(status) {
+    if (status === 'inactive') return 'Неактивный (inactive)';
+    return 'Активный (active)';
+}
+
+function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+async function openClientProfile(clientId) {
+    const modal = document.getElementById('clientProfileModal');
+    const loading = document.getElementById('clientProfileLoading');
+    const errorEl = document.getElementById('clientProfileError');
+    const content = document.getElementById('clientProfileContent');
+    const tableWrap = content.querySelector('.orders-table-container');
+    const noOrders = document.getElementById('clientProfileNoOrders');
+
+    modal.style.display = 'block';
+    loading.style.display = 'block';
+    errorEl.style.display = 'none';
+    content.style.display = 'none';
+
+    try {
+        const response = await fetch(`/api/manager/clients/${clientId}`, {
+            headers: getAuthHeaders()
+        });
+        const result = await response.json();
+        if (!result.success) {
+            throw new Error(result.message || 'Ошибка загрузки');
+        }
+
+        const p = result.profile;
+
+        document.getElementById('cpFullName').textContent = p.fullName || '—';
+        document.getElementById('cpEmail').textContent = p.email || '—';
+        document.getElementById('cpPhone').textContent = p.phone || 'Не указан';
+        document.getElementById('cpClientType').textContent = formatClientTypeDisplay(p.clientType);
+        document.getElementById('cpClientStage').textContent = formatClientStageDisplay(p.clientStage);
+        document.getElementById('cpActivity').textContent = formatActivityDisplay(p.activityStatus);
+        document.getElementById('cpTotalOrders').textContent = String(p.totalOrders ?? 0);
+        document.getElementById('cpTotalRevenue').textContent =
+            typeof p.totalRevenue === 'number' ? `${p.totalRevenue.toFixed(2)} BYN` : '0.00 BYN';
+        document.getElementById('cpAvgOrder').textContent =
+            p.averageOrderValue != null ? `${Number(p.averageOrderValue).toFixed(2)} BYN` : 'Нет данных';
+        document.getElementById('cpLastOrder').textContent = p.lastOrderDate
+            ? new Date(p.lastOrderDate).toLocaleString('ru-RU')
+            : 'Нет';
+        document.getElementById('cpCreatedAt').textContent = p.createdAt
+            ? new Date(p.createdAt).toLocaleString('ru-RU')
+            : '—';
+
+        const tbody = document.getElementById('clientProfileOrdersBody');
+        tbody.innerHTML = '';
+
+        if (!p.orders || p.orders.length === 0) {
+            tableWrap.style.display = 'none';
+            noOrders.style.display = 'block';
+        } else {
+            tableWrap.style.display = 'block';
+            noOrders.style.display = 'none';
+            p.orders.forEach(o => {
+                const desc = (o.description || '').trim();
+                const shortDesc = desc.length > 80 ? `${desc.slice(0, 80)}…` : desc;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${escapeHtml(o.orderNumber || '')}</td>
+                    <td>${o.createdAt ? new Date(o.createdAt).toLocaleString('ru-RU') : '—'}</td>
+                    <td><span class="status status-${escapeHtml(o.status || '')}">${escapeHtml(getStatusText(o.status))}</span></td>
+                    <td>${escapeHtml(formatOrderSource(o.source))}</td>
+                    <td>${o.price != null && o.price !== '' ? `${Number(o.price).toFixed(2)} BYN` : '—'}</td>
+                    <td>${escapeHtml(o.productType || '—')}</td>
+                    <td>${escapeHtml(shortDesc) || '—'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        loading.style.display = 'none';
+        content.style.display = 'block';
+    } catch (err) {
+        console.error('openClientProfile:', err);
+        loading.style.display = 'none';
+        errorEl.style.display = 'block';
+        const p = errorEl.querySelector('p');
+        if (p) p.textContent = err.message || 'Не удалось загрузить профиль';
+    }
+}
+
+function closeClientProfileModal() {
+    const modal = document.getElementById('clientProfileModal');
+    if (modal) modal.style.display = 'none';
+}
+
 // Populate modal with order data
 function populateOrderModal(order) {
     if (!order) {
@@ -103,6 +219,7 @@ function populateOrderModal(order) {
     document.getElementById('modalClientPhone').textContent = order.client && order.client.phone ? order.client.phone : 'Не указан';
 
     // Order Specifications
+    document.getElementById('modalOrderSource').textContent = formatOrderSource(order.source);
     document.getElementById('modalProductType').textContent = order.productType || 'Не указан';
     document.getElementById('modalPriceRange').textContent = order.priceRange || 'Не указан';
     document.getElementById('modalFixedPrice').value = order.price || '';
@@ -374,7 +491,6 @@ function getRoleText(role) {
     const roleMap = {
         'client': 'Клиент',
         'master': 'Мастер',
-        'manager': 'Администратор',
         'admin': 'Администратор'
     };
     return roleMap[role] || role;
@@ -462,6 +578,7 @@ function createUserRow(user) {
         <td>${user.phone || 'Не указан'}</td>
         <td>${registrationDate}</td>
         <td class="actions">
+            ${user.role === 'client' ? `<button type="button" class="action-btn view" onclick="openClientProfile('${user.id}')" title="Профиль клиента">👤</button>` : ''}
             <button class="action-btn edit" onclick="editUserRole('${user.id}', '${user.role}')">✏️</button>
         </td>
     `;
@@ -480,8 +597,7 @@ function filterUsers() {
     if (roleFilter) {
         filteredUsers = filteredUsers.filter(user => {
             if (roleFilter === 'admin') {
-                // Treat both 'admin' and 'manager' as admin role
-                return user.role === 'admin' || user.role === 'manager';
+                return user.role === 'admin';
             }
             return user.role === roleFilter;
         });
@@ -521,7 +637,7 @@ function editUserRole(userId, currentRole) {
     select.className = 'role-select';
     select.innerHTML = `
         <option value="client" ${currentRole === 'client' ? 'selected' : ''}>Клиент</option>
-        <option value="admin" ${currentRole === 'admin' || currentRole === 'manager' ? 'selected' : ''}>Администратор</option>
+        <option value="admin" ${currentRole === 'admin' ? 'selected' : ''}>Администратор</option>
         <option value="master" ${currentRole === 'master' ? 'selected' : ''}>Мастер</option>
     `;
 
@@ -661,11 +777,13 @@ function createOrderRow(order) {
     // Format status
     const statusText = getStatusText(order.status);
     const statusClass = `status status-${order.status}`;
+    const sourceText = formatOrderSource(order.source);
 
     row.innerHTML = `
         <td>${order.orderNumber}</td>
         <td>${order.client ? order.client.fullName : 'Не указан'}</td>
         <td><span class="${statusClass}">${statusText}</span></td>
+        <td>${sourceText}</td>
         <td>${order.productType || 'Не указан'}</td>
         <td>${priceText}</td>
         <td class="${deadlineClass}">${deadlineText}</td>
@@ -959,6 +1077,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.querySelector('main').classList.add('users-top');
                 loadUsers();
             }
+
+            // Handle reports section activation
+            if (sectionId === 'reports') {
+                // Ensure report selection is visible and other sections are hidden
+                showReportSelection();
+            }
         });
     });
 
@@ -986,6 +1110,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Ensure modals are hidden on page load
     document.getElementById('orderDetailsModal').style.display = 'none';
     document.getElementById('imageGalleryModal').style.display = 'none';
+    document.getElementById('clientProfileModal').style.display = 'none';
 
     // Close modals when clicking outside or on close button
     document.getElementById('closeOrderModal').onclick = () => {
@@ -996,16 +1121,24 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('imageGalleryModal').style.display = 'none';
     };
 
+    document.getElementById('closeClientProfileModal').onclick = () => {
+        closeClientProfileModal();
+    };
+
     // Click outside to close
     window.onclick = function(event) {
         const orderModal = document.getElementById('orderDetailsModal');
         const galleryModal = document.getElementById('imageGalleryModal');
+        const clientProfileModal = document.getElementById('clientProfileModal');
 
         if (event.target === orderModal) {
             orderModal.style.display = 'none';
         }
         if (event.target === galleryModal) {
             galleryModal.style.display = 'none';
+        }
+        if (event.target === clientProfileModal) {
+            closeClientProfileModal();
         }
     };
 
@@ -1014,6 +1147,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (event.key === 'Escape') {
             document.getElementById('orderDetailsModal').style.display = 'none';
             document.getElementById('imageGalleryModal').style.display = 'none';
+            closeClientProfileModal();
             closeProfileModalFunc();
         }
     });
@@ -1114,15 +1248,47 @@ function setupReportsFunctionality() {
     if (printFinancialReportBtn) {
         printFinancialReportBtn.addEventListener('click', printFinancialReport);
     }
+
+    const clientsReportBtn = document.getElementById('clientsReportBtn');
+    const backToReportsBtnClients = document.getElementById('backToReportsBtnClients');
+    const generateClientsReportBtn = document.getElementById('generateClientsReportBtn');
+
+    if (clientsReportBtn) {
+        clientsReportBtn.addEventListener('click', showClientsReport);
+    }
+    if (backToReportsBtnClients) {
+        backToReportsBtnClients.addEventListener('click', showReportSelection);
+    }
+    if (generateClientsReportBtn) {
+        generateClientsReportBtn.addEventListener('click', generateClientsReport);
+    }
 }
 
 function showReportSelection() {
+    // Show report selection
     document.getElementById('reportSelection').style.display = 'block';
+
+    // Hide all report sections
     document.getElementById('workloadReportSection').style.display = 'none';
+    document.getElementById('productionPlanSection').style.display = 'none';
+    document.getElementById('financialReportSection').style.display = 'none';
+    document.getElementById('clientsReportSection').style.display = 'none';
+
+    // Hide all report results
+    document.getElementById('workloadResults').style.display = 'none';
+    document.getElementById('productionPlanResults').style.display = 'none';
+    document.getElementById('financialReportResults').style.display = 'none';
+    document.getElementById('clientsReportResults').style.display = 'none';
 }
 
 function showWorkloadReport() {
+    // Hide report selection and all other report sections
     document.getElementById('reportSelection').style.display = 'none';
+    document.getElementById('productionPlanSection').style.display = 'none';
+    document.getElementById('financialReportSection').style.display = 'none';
+    document.getElementById('clientsReportSection').style.display = 'none';
+
+    // Show workload report section
     document.getElementById('workloadReportSection').style.display = 'block';
     document.getElementById('workloadResults').style.display = 'none';
 
@@ -1136,7 +1302,13 @@ function showWorkloadReport() {
 }
 
 function showFinancialReport() {
+    // Hide report selection and all other report sections
     document.getElementById('reportSelection').style.display = 'none';
+    document.getElementById('workloadReportSection').style.display = 'none';
+    document.getElementById('productionPlanSection').style.display = 'none';
+    document.getElementById('clientsReportSection').style.display = 'none';
+
+    // Show financial report section
     document.getElementById('financialReportSection').style.display = 'block';
     document.getElementById('financialReportResults').style.display = 'none';
 
@@ -1150,7 +1322,13 @@ function showFinancialReport() {
 }
 
 function showProductionReport() {
+    // Hide report selection and all other report sections
     document.getElementById('reportSelection').style.display = 'none';
+    document.getElementById('workloadReportSection').style.display = 'none';
+    document.getElementById('financialReportSection').style.display = 'none';
+    document.getElementById('clientsReportSection').style.display = 'none';
+
+    // Show production plan section
     document.getElementById('productionPlanSection').style.display = 'block';
     document.getElementById('productionPlanResults').style.display = 'none';
 
@@ -1161,6 +1339,66 @@ function showProductionReport() {
 
     document.getElementById('planStartDate').value = startOfMonth.toISOString().split('T')[0];
     document.getElementById('planEndDate').value = endOfMonth.toISOString().split('T')[0];
+}
+
+function showClientsReport() {
+    document.getElementById('reportSelection').style.display = 'none';
+    document.getElementById('workloadReportSection').style.display = 'none';
+    document.getElementById('productionPlanSection').style.display = 'none';
+    document.getElementById('financialReportSection').style.display = 'none';
+
+    document.getElementById('clientsReportSection').style.display = 'block';
+    document.getElementById('clientsReportResults').style.display = 'none';
+
+    generateClientsReport();
+}
+
+async function generateClientsReport() {
+    try {
+        const response = await fetch('/api/reports/clients', {
+            headers: getAuthHeaders()
+        });
+        const result = await response.json();
+        if (!result.success) {
+            throw new Error(result.message || 'Не удалось загрузить отчёт');
+        }
+
+        const tbody = document.getElementById('clientsReportTableBody');
+        tbody.innerHTML = '';
+
+        (result.data || []).forEach(row => {
+            const tr = document.createElement('tr');
+            const emailLine = escapeHtml(row.email || '—');
+            const phoneLine = row.phone ? escapeHtml(row.phone) : '';
+            const emailPhone = phoneLine ? `${emailLine}<br>${phoneLine}` : emailLine;
+
+            const lastOrder = row.lastOrderDate
+                ? new Date(row.lastOrderDate).toLocaleString('ru-RU')
+                : 'Нет';
+
+            const avg = row.averageOrderValue != null
+                ? `${Number(row.averageOrderValue).toFixed(2)} BYN`
+                : '—';
+
+            tr.innerHTML = `
+                <td>${escapeHtml(row.fullName || '—')}</td>
+                <td>${emailPhone}</td>
+                <td>${escapeHtml(formatClientTypeDisplay(row.clientType))}</td>
+                <td>${escapeHtml(formatClientStageDisplay(row.clientStage))}</td>
+                <td>${escapeHtml(formatActivityDisplay(row.activityStatus))}</td>
+                <td>${row.totalOrders != null ? row.totalOrders : 0}</td>
+                <td><strong>${(row.totalRevenue != null ? Number(row.totalRevenue) : 0).toFixed(2)} BYN</strong></td>
+                <td>${avg}</td>
+                <td>${escapeHtml(lastOrder)}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('clientsReportResults').style.display = 'block';
+    } catch (error) {
+        console.error('Clients report error:', error);
+        alert(error.message || 'Ошибка при загрузке отчёта по клиентам');
+    }
 }
 
 async function generateWorkloadReport() {
@@ -1198,18 +1436,30 @@ function displayWorkloadReport(data) {
     const tbody = document.getElementById('workloadTableBody');
     tbody.innerHTML = '';
 
-    data.forEach(master => {
+    if (!data || data.length === 0) {
         const row = document.createElement('tr');
         row.innerHTML = `
-            <td>${master.masterName}</td>
-            <td>${master.statusCounts.new || 0}</td>
-            <td>${master.statusCounts.clarification || 0}</td>
-            <td>${master.statusCounts.in_progress || 0}</td>
-            <td>${master.statusCounts.awaiting_payment || 0}</td>
-            <td>${master.statusCounts.completed || 0}</td>
-            <td>${master.statusCounts.delivered || 0}</td>
-            <td>${master.statusCounts.cancelled || 0}</td>
-            <td><strong>${master.totalOrders}</strong></td>
+            <td colspan="9" style="text-align: center; padding: 2rem; color: #666;">
+                Нет данных о нагрузке мастеров за выбранный период
+            </td>
+        `;
+        tbody.appendChild(row);
+        return;
+    }
+
+    data.forEach(master => {
+        const statusCounts = master.statusCounts || {};
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${master.masterName || 'Не указан'}</td>
+            <td>${statusCounts.new || 0}</td>
+            <td>${statusCounts.clarification || 0}</td>
+            <td>${statusCounts.in_progress || 0}</td>
+            <td>${statusCounts.awaiting_payment || 0}</td>
+            <td>${statusCounts.completed || 0}</td>
+            <td>${statusCounts.delivered || 0}</td>
+            <td>${statusCounts.cancelled || 0}</td>
+            <td><strong>${master.totalOrders || 0}</strong></td>
         `;
         tbody.appendChild(row);
     });
@@ -1294,16 +1544,29 @@ function displayProductionPlan(data, totalOrders) {
     const summary = document.getElementById('planSummary');
 
     tbody.innerHTML = '';
-    summary.innerHTML = `<h3>Итого: ${totalOrders} заказов в производстве</h3>`;
+    summary.innerHTML = `<h3>Итого: ${totalOrders || 0} заказов в производстве</h3>`;
+
+    if (!data || data.length === 0) {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td colspan="4" style="text-align: center; padding: 2rem; color: #666;">
+                Нет заказов в производстве за выбранный период
+            </td>
+        `;
+        tbody.appendChild(row);
+        return;
+    }
 
     data.forEach(item => {
         const row = document.createElement('tr');
-        const orderNumbers = item.orders.map(order => order.orderNumber).join(', ');
+        const orderNumbers = item.orders && item.orders.length > 0
+            ? item.orders.map(order => order.orderNumber || 'Без номера').join(', ')
+            : 'Нет заказов';
 
         row.innerHTML = `
-            <td>${item.productType}</td>
-            <td>${item.priceRange}</td>
-            <td><strong>${item.quantity}</strong></td>
+            <td>${item.productType || 'Не указан'}</td>
+            <td>${item.priceRange || 'Не указан'}</td>
+            <td><strong>${item.quantity || 0}</strong></td>
             <td>${orderNumbers}</td>
         `;
         tbody.appendChild(row);
@@ -1390,36 +1653,52 @@ function displayFinancialReport(data) {
 
     tbody.innerHTML = '';
 
+    if (!data || !data.summary) {
+        summary.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">Нет данных для отображения</p>';
+        return;
+    }
+
     // Display summary
     summary.innerHTML = `
         <div class="financial-metrics">
             <div class="metric-card">
                 <h4>Всего заказов</h4>
-                <span class="metric-value">${data.summary.totalOrders}</span>
+                <span class="metric-value">${data.summary.totalOrders || 0}</span>
             </div>
             <div class="metric-card">
                 <h4>Общая выручка</h4>
-                <span class="metric-value">${data.summary.totalRevenue.toFixed(2)} BYN</span>
+                <span class="metric-value">${(data.summary.totalRevenue || 0).toFixed(2)} BYN</span>
             </div>
             <div class="metric-card">
                 <h4>Средняя цена заказа</h4>
-                <span class="metric-value">${data.summary.averagePrice.toFixed(2)} BYN</span>
+                <span class="metric-value">${(data.summary.averagePrice || 0).toFixed(2)} BYN</span>
             </div>
         </div>
     `;
 
     // Display order details
+    if (!data.orders || data.orders.length === 0) {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td colspan="8" style="text-align: center; padding: 2rem; color: #666;">
+                Нет завершенных заказов за выбранный период
+            </td>
+        `;
+        tbody.appendChild(row);
+        return;
+    }
+
     data.orders.forEach(order => {
         const row = document.createElement('tr');
         row.innerHTML = `
-            <td>${order.orderNumber}</td>
-            <td>${order.clientName}</td>
-            <td>${order.masterName}</td>
-            <td>${order.productType}</td>
-            <td>${order.status === 'completed' ? 'Завершен' : 'Доставлен'}</td>
-            <td><strong>${order.price.toFixed(2)} BYN</strong></td>
-            <td>${order.createdAt}</td>
-            <td>${order.completedAt}</td>
+            <td>${order.orderNumber || 'Без номера'}</td>
+            <td>${order.clientName || 'Не указан'}</td>
+            <td>${order.masterName || 'Не назначен'}</td>
+            <td>${order.productType || 'Не указан'}</td>
+            <td>${order.status === 'completed' ? 'Завершен' : order.status === 'delivered' ? 'Доставлен' : order.status || 'Неизвестен'}</td>
+            <td><strong>${(order.price || 0).toFixed(2)} BYN</strong></td>
+            <td>${order.createdAt || 'Не указана'}</td>
+            <td>${order.completedAt || 'Не указана'}</td>
         `;
         tbody.appendChild(row);
     });

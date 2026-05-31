@@ -72,6 +72,7 @@
                             <th>Номер заказа</th>
                             <th>Клиент</th>
                             <th>Статус</th>
+                            <th>Источник обращения</th>
                             <th>Тип изделия</th>
                             <th>Цена</th>
                             <th>Дедлайн</th>
@@ -159,6 +160,11 @@
                         <div class="report-icon">📋</div>
                         <h4>План производства</h4>
                         <p>Планирование и анализ производственных процессов</p>
+                    </div>
+                    <div class="report-type-card" id="clientsReportBtn">
+                        <div class="report-icon">👤</div>
+                        <h4>Отчет по клиентам</h4>
+                        <p>Сводка по клиентам: заказы, выручка, активность</p>
                     </div>
                 </div>
             </div>
@@ -303,6 +309,37 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Clients report section -->
+            <div class="financial-report-section" id="clientsReportSection" style="display: none;">
+                <div class="report-header">
+                    <h3>Отчет по клиентам</h3>
+                    <button class="back-btn" id="backToReportsBtnClients">&larr; Назад к выбору отчетов</button>
+                </div>
+                <div class="report-filters">
+                    <button class="generate-btn" id="generateClientsReportBtn">Обновить данные</button>
+                </div>
+                <div class="report-results" id="clientsReportResults" style="display: none;">
+                    <div class="financial-report-container">
+                        <table class="financial-report-table" id="clientsReportTable">
+                            <thead>
+                                <tr>
+                                    <th>Клиент</th>
+                                    <th>Email / Телефон</th>
+                                    <th>Тип клиента</th>
+                                    <th>Стадия</th>
+                                    <th>Активность</th>
+                                    <th>Кол-во заказов</th>
+                                    <th>Суммарная выручка</th>
+                                    <th>Средний чек</th>
+                                    <th>Последний заказ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="clientsReportTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </section>
     </main>
 
@@ -354,6 +391,9 @@
                     <h3>Спецификация заказа</h3>
                     <div class="order-specs">
                         <div class="info-row">
+                            <strong>Источник обращения:</strong> <span id="modalOrderSource">Не указано</span>
+                        </div>
+                        <div class="info-row">
                             <strong>Тип изделия:</strong> <span id="modalProductType">Не указан</span>
                         </div>
                         <div class="info-row">
@@ -392,6 +432,57 @@
                     <button id="copyOrderNumber" class="action-btn secondary">Скопировать номер заказа</button>
                 </div>
                 <div id="saveSuccessMessage" class="save-success-message" style="display: none;">Изменения сохранены</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Client profile modal (admin, clients only) -->
+    <div id="clientProfileModal" class="modal">
+        <div class="modal-content order-details-modal">
+            <span class="close-button" id="closeClientProfileModal">&times;</span>
+            <div id="clientProfileLoading" class="modal-loading">
+                <p>Загрузка профиля...</p>
+            </div>
+            <div id="clientProfileError" class="modal-error" style="display: none;">
+                <p>Не удалось загрузить профиль</p>
+            </div>
+            <div id="clientProfileContent" class="modal-body" style="display: none;">
+                <div class="order-section">
+                    <h2 class="order-number">Профиль клиента</h2>
+                    <div class="client-info">
+                        <div class="info-row"><strong>Имя:</strong> <span id="cpFullName"></span></div>
+                        <div class="info-row"><strong>Email:</strong> <span id="cpEmail"></span></div>
+                        <div class="info-row"><strong>Телефон:</strong> <span id="cpPhone"></span></div>
+                        <div class="info-row"><strong>Тип клиента:</strong> <span id="cpClientType"></span></div>
+                        <div class="info-row"><strong>Стадия:</strong> <span id="cpClientStage"></span></div>
+                        <div class="info-row"><strong>Активность:</strong> <span id="cpActivity"></span></div>
+                        <div class="info-row"><strong>Заказов (без отменённых):</strong> <span id="cpTotalOrders"></span></div>
+                        <div class="info-row"><strong>Выручка (завершённые/доставленные):</strong> <span id="cpTotalRevenue"></span></div>
+                        <div class="info-row"><strong>Средний чек:</strong> <span id="cpAvgOrder"></span></div>
+                        <div class="info-row"><strong>Последний заказ:</strong> <span id="cpLastOrder"></span></div>
+                        <div class="info-row"><strong>Регистрация:</strong> <span id="cpCreatedAt"></span></div>
+                    </div>
+                </div>
+                <div class="order-section">
+                    <h3>История заказов</h3>
+                    <div class="orders-table-container" style="overflow-x: auto;">
+                        <table class="orders-table">
+                            <thead>
+                                <tr>
+                                    <th>Номер</th>
+                                    <th>Дата</th>
+                                    <th>Статус</th>
+                                    <th>Источник</th>
+                                    <th>Сумма</th>
+                                    <th>Тип изделия</th>
+                                    <th>Описание</th>
+                                </tr>
+                            </thead>
+                            <tbody id="clientProfileOrdersBody"></tbody>
+                        </table>
+                    </div>
+                    <p id="clientProfileNoOrders" style="display: none;">Заказов нет.</p>
+                </div>
             </div>
         </div>
     </div>

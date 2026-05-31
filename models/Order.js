@@ -1,6 +1,14 @@
 const mongoose = require('mongoose');
 
 // Price mapping for product types
+const ORDER_SOURCE_VALUES = Object.freeze([
+    'Веб-сайт',
+    'Instagram',
+    'Телефон',
+    'E-mail',
+    'Оффлайн встреча/выставка'
+]);
+
 const PRODUCT_PRICE_MAPPING = {
     'настенные часы': { range: '165-495 BYN', min: 165, max: 495 },
     'каминные часы': { range: '1 320 BYN', min: 1320, max: 1320 },
@@ -32,6 +40,17 @@ const OrderSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
         required: [true, 'Client is required']
+    },
+    source: {
+        type: String,
+        trim: true,
+        validate: {
+            validator: function (v) {
+                if (v === undefined || v === null) return true;
+                return ORDER_SOURCE_VALUES.includes(v);
+            },
+            message: 'source must be one of the allowed order source values or null'
+        }
     },
     assignedTo: {
         type: mongoose.Schema.Types.ObjectId,
@@ -254,6 +273,14 @@ OrderSchema.statics.getProductPriceMapping = function() {
     return PRODUCT_PRICE_MAPPING;
 };
 
+OrderSchema.statics.getOrderSourceValues = function() {
+    return [...ORDER_SOURCE_VALUES];
+};
+
+OrderSchema.statics.isValidOrderSource = function(value) {
+    return typeof value === 'string' && ORDER_SOURCE_VALUES.includes(value);
+};
+
 // Index for better query performance
 // Note: orderNumber index is automatically created by unique: true constraint
 OrderSchema.index({ client: 1 });
@@ -262,5 +289,6 @@ OrderSchema.index({ status: 1 });
 OrderSchema.index({ deadline: 1 });
 OrderSchema.index({ createdAt: -1 });
 
-// Export Order model
-module.exports = mongoose.model('Order', OrderSchema);
+const Order = mongoose.model('Order', OrderSchema);
+Order.ORDER_SOURCE_VALUES = ORDER_SOURCE_VALUES;
+module.exports = Order;

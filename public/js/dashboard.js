@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Order form elements
     const orderForm = document.querySelector('.order-form');
     const productTypeSelect = document.getElementById('productType');
+    const orderSourceSelect = document.getElementById('orderSource');
     const orderDescription = document.getElementById('orderDescription');
     const priceEstimation = document.querySelector('.price-estimation');
     const priceAmount = document.querySelector('.price-amount');
@@ -417,9 +418,15 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
+        if (!orderSourceSelect || !orderSourceSelect.value.trim()) {
+            showMessage('error', 'Выберите источник обращения — поле обязательно для заполнения.', orderForm);
+            return;
+        }
+
         const formData = new FormData();
         formData.append('clientId', currentUser.id);
         formData.append('productType', productTypeSelect.value);
+        formData.append('source', orderSourceSelect.value.trim());
         formData.append('description', orderDescription.value.trim());
 
         // Add photos if any are selected

@@ -36,6 +36,16 @@ const UserSchema = new mongoose.Schema({
         type: String,
         enum: ['admin', 'client', 'master'],
         default: 'client'
+    },
+    clientType: {
+        type: String,
+        validate: {
+            validator: function (v) {
+                if (v === undefined || v === null) return true;
+                return v === 'private' || v === 'corporate';
+            },
+            message: 'clientType must be private or corporate'
+        }
     }
 }, {
     timestamps: true,
